@@ -1,29 +1,68 @@
-<script>
-  const key = "fbff7d0f9032e4057cd346dda4235a93"; // garde ta clé
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Mon Petit Réveil — Actus</title>
+  <style>
+    body{font-family:system-ui;margin:0;padding:14px}
+    h3{margin:0 0 10px 0;font-size:16px}
+    .item{margin:0 0 10px 0}
+    .src{opacity:.55;font-size:12px}
+    .debug{opacity:.7;font-size:12px;margin-bottom:8px}
+  </style>
+</head>
+<body>
+  <div class="debug" id="dbg">✅ Page chargée…</div>
+  <h3>📰 Ce qui se passe aujourd’hui</h3>
+  <div id="list">⏳ JS en cours…</div>
 
-  // ✅ Compatible plan FREE : pas de country, on filtre par langue
-  const url = `https://gnews.io/api/v4/top-headlines?lang=fr&max=3&apikey=${key}`;
+  <script>
+    const key = "fbff7d0f9032e4057cd346dda4235a93"; // <-- mets ta vraie clé
 
-  const list = document.getElementById("list");
-  list.textContent = "Chargement…";
+    // Requête compatible Free (sans country)
+    const gnewsUrl = `https://gnews.io/api/v4/top-headlines?lang=fr&max=3&apikey=${key}`;
 
-  fetch(url)
-    .then(async (r) => {
-      const data = await r.json();
-      if (!r.ok) throw new Error(data?.errors?.[0] || JSON.stringify(data));
-      return data;
-    })
-    .then((d) => {
-      list.innerHTML = "";
-      (d.articles || []).forEach((a) => {
-        const div = document.createElement("div");
-        div.className = "item";
-        div.innerHTML = `<div><b>${a.title}</b></div><div class="src">${a.source?.name || ""}</div>`;
-        list.appendChild(div);
+    // ✅ Contournement CORS via un proxy public simple
+    const proxyUrl = "https://api.allorigins.win/raw?url=" + encodeURIComponent(gnewsUrl);
+
+    const dbg = document.getElementById("dbg");
+    const list = document.getElementById("list");
+
+    dbg.textContent = "✅ JS chargé. Chargement des actus…";
+    list.textContent = "⏳ Récupération des actus…";
+
+    fetch(proxyUrl)
+      .then(async (r) => {
+        const txt = await r.text();
+        try {
+          const data = JSON.parse(txt);
+          return data;
+        } catch (e) {
+          throw new Error("Réponse non-JSON: " + txt.slice(0,120));
+        }
+      })
+      .then((d) => {
+        dbg.textContent = "✅ Actus chargées.";
+        list.innerHTML = "";
+
+        const articles = d.articles || [];
+        if (articles.length === 0) {
+          list.textContent = "Aucune actu pour l’instant.";
+          return;
+        }
+
+        articles.slice(0,3).forEach(a => {
+          const div = document.createElement("div");
+          div.className = "item";
+          div.innerHTML = `<div><b>${a.title}</b></div><div class="src">${a.source?.name || ""}</div>`;
+          list.appendChild(div);
+        });
+      })
+      .catch((e) => {
+        dbg.textContent = "⚠️ Erreur de chargement.";
+        list.innerHTML = `<div style="opacity:.75">Erreur: ${String(e.message).slice(0,200)}</div>`;
       });
-      if (!d.articles || d.articles.length === 0) list.textContent = "Aucune actu pour l’instant.";
-    })
-    .catch((e) => {
-      list.innerHTML = `<div style="opacity:.7">Erreur API: ${String(e.message).slice(0,160)}</div>`;
-    });
-</script>
+  </script>
+</body>
+</html>
